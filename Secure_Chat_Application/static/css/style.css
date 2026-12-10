@@ -2209,5 +2209,96 @@ a.btn-logout { display: inline-flex; text-decoration: none; }
   .form-group { margin-bottom: 14px; }
 }
 
+/* ─── Auth Page Theme Toggle & Light Mode Overrides ─── */
+.auth-theme-toggle {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  z-index: 3;
+}
+
+.auth-theme-toggle:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.12);
+  transform: scale(1.06);
+}
+
+.auth-theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.auth-theme-toggle .auth-icon-sun {
+  display: block;
+  color: #fbbf24;
+}
+
+.auth-theme-toggle .auth-icon-moon {
+  display: none;
+}
+
+html.light-mode body.auth-page,
+body.auth-page.light-mode {
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-hover: #f1f5f9;
+  --bg-input: #f8fafc;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --shadow-deep: 0 20px 60px rgba(15, 23, 42, 0.12);
+}
+
+html.light-mode body.auth-page .auth-card,
+body.auth-page.light-mode .auth-card {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #e2e8f0;
+}
+
+html.light-mode body.auth-page .auth-theme-toggle,
+body.auth-page.light-mode .auth-theme-toggle {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html.light-mode body.auth-page .auth-theme-toggle .auth-icon-sun,
+body.auth-page.light-mode .auth-theme-toggle .auth-icon-sun {
+  display: none;
+}
+
+html.light-mode body.auth-page .auth-theme-toggle .auth-icon-moon,
+body.auth-page.light-mode .auth-theme-toggle .auth-icon-moon {
+  display: block;
+}
+
+html.light-mode body.auth-page .toast,
+body.auth-page.light-mode .toast {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+html.light-mode body.auth-page .modal,
+body.auth-page.light-mode .modal {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
 
 

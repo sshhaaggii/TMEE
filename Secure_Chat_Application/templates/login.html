@@ -6,7 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Sign in to SecureChat — your end-to-end encrypted private messenger." />
     <title>Login — SecureChat</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='2.1') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='2.2') }}" />
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('tmeee_theme') === 'light') {
+            document.documentElement.classList.add('light-mode');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml"
         href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2300d4ff' d='M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z'/%3E%3C/svg%3E" />
 </head>
@@ -18,6 +27,22 @@
 
     <div class="auth-container">
         <div class="auth-card">
+            <button type="button" class="auth-theme-toggle" id="authThemeToggleBtn" title="Switch to Light Mode" aria-label="Toggle Light/Dark Mode">
+                <svg class="auth-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="5" />
+                    <line x1="12" y1="1" x2="12" y2="3" />
+                    <line x1="12" y1="21" x2="12" y2="23" />
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                    <line x1="1" y1="12" x2="3" y2="12" />
+                    <line x1="21" y1="12" x2="23" y2="12" />
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                </svg>
+                <svg class="auth-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+            </button>
 
             <!-- Server-side flash messages (shown as toasts by auth.js) -->
             {% with messages = get_flashed_messages(with_categories=true) %}

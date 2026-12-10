@@ -29,14 +29,14 @@
 const EncryptionEngine = (() => {
 
   /* ─── Domain Constants (identical to Python encryption/e2ee.py) ─── */
-  const CURVE         = 'X25519';
-  const HASH          = 'SHA-256';
-  const AES_ALGO      = 'AES-GCM';
-  const AES_KEY_LEN   = 256;       // bits
-  const NONCE_LEN     = 12;        // bytes (96 bits)
-  const TAG_LEN       = 16;        // bytes (128 bits)
-  const HKDF_SALT     = new TextEncoder().encode('SecureChat-E2EE-Salt-v1');
-  const HKDF_INFO     = new TextEncoder().encode('SecureChat-AES-256-GCM-Key');
+  const CURVE = 'X25519';
+  const HASH = 'SHA-256';
+  const AES_ALGO = 'AES-GCM';
+  const AES_KEY_LEN = 256;       // bits
+  const NONCE_LEN = 12;        // bytes (96 bits)
+  const TAG_LEN = 16;        // bytes (128 bits)
+  const HKDF_SALT = new TextEncoder().encode('SecureChat-E2EE-Salt-v1');
+  const HKDF_INFO = new TextEncoder().encode('SecureChat-AES-256-GCM-Key');
 
   const subtle = (typeof window !== 'undefined' ? window.crypto?.subtle : globalThis.crypto?.subtle);
 
@@ -312,10 +312,10 @@ const EncryptionEngine = (() => {
     combined.set(ctWithTag, nonce.length);
 
     return {
-      nonce:      uint8ToBase64(nonce),
+      nonce: uint8ToBase64(nonce),
       ciphertext: uint8ToBase64(ciphertext),
-      tag:        uint8ToBase64(tag),
-      payload:    uint8ToBase64(combined),
+      tag: uint8ToBase64(tag),
+      payload: uint8ToBase64(combined),
     };
   }
 
@@ -660,14 +660,16 @@ const EncryptionEngine = (() => {
       throw new Error(data.error || `Failed to fetch group key for group ${groupId} epoch ${epoch}`);
     }
 
-    let creatorUsername = null;
-    try {
-      const gResp = await fetch(`/api/groups/${groupId}`);
-      const gData = await gResp.json();
-      if (gData.ok && gData.group) {
-        creatorUsername = gData.group.creator_username;
-      }
-    } catch (_) {}
+    let creatorUsername = data.creator_username || null;
+    if (!creatorUsername) {
+      try {
+        const gResp = await fetch(`/api/groups/${groupId}`);
+        const gData = await gResp.json();
+        if (gData.ok && gData.group) {
+          creatorUsername = gData.group.creator_username;
+        }
+      } catch (_) { }
+    }
 
     if (!creatorUsername) {
       creatorUsername = _currentUsername;

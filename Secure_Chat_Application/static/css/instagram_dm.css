@@ -17,6 +17,9 @@
   --ig-bg-pill: #efefef;
   --ig-bg-bubble-in: #f0f2f5;
   --ig-bg-modal-backdrop: rgba(0, 0, 0, 0.55);
+  --ig-surface: #ffffff;
+  --ig-surface-card: #fafafa;
+  --ig-hover-bg: #f5f5f5;
 
   /* Borders & Dividers */
   --ig-border: #efefef;
@@ -4410,7 +4413,6 @@ body.vanish-mode-active,
 }
 
 
-
 /* ══════════════════════════════════════════════════════════════════════════
    SCHEDULED MESSAGING STYLES
    ══════════════════════════════════════════════════════════════════════════ */
@@ -5340,6 +5342,513 @@ body.vanish-mode-active,
   15% { opacity: 1; transform: translate(-50%, 0); }
   85% { opacity: 1; transform: translate(-50%, 0); }
   100% { opacity: 0; transform: translate(-50%, -10px); }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   DARK MODE DESIGN SYSTEM (Modern Slate & Instagram DM Dark)
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Appearance Card inside Profile & Settings Modal */
+.ig-appearance-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-top: 14px;
+  border-radius: 14px;
+  background: var(--ig-bg-secondary);
+  border: 1px solid var(--ig-border);
+}
+
+.ig-appearance-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ig-appearance-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.12);
+  color: #6366f1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ig-appearance-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ig-appearance-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ig-text-primary);
+}
+
+.ig-appearance-desc {
+  font-size: 12px;
+  color: var(--ig-text-secondary);
+}
+
+/* Theme toggle button icon swapping */
+.theme-toggle-btn.is-dark .theme-icon-moon,
+html.dark-mode .theme-toggle-btn .theme-icon-moon,
+body.dark-mode .theme-toggle-btn .theme-icon-moon {
+  display: none !important;
+}
+
+.theme-toggle-btn.is-dark .theme-icon-sun,
+html.dark-mode .theme-toggle-btn .theme-icon-sun,
+body.dark-mode .theme-toggle-btn .theme-icon-sun {
+  display: block !important;
+  color: #fbbf24;
+}
+
+/* Smooth transition only when actively toggling */
+body.theme-transitioning,
+body.theme-transitioning .ig-left-sidebar,
+body.theme-transitioning .ig-main-chat-area,
+body.theme-transitioning .ig-right-sidebar,
+body.theme-transitioning .ig-chat-header,
+body.theme-transitioning .ig-messages-stream,
+body.theme-transitioning .ig-message-input-container,
+body.theme-transitioning .ig-sidebar-footer,
+body.theme-transitioning .modal {
+  transition: background-color 0.25s ease, color 0.2s ease, border-color 0.25s ease;
+}
+
+/* Core Dark Mode CSS Custom Properties */
+html.dark-mode,
+html.dark-mode body.chat-page,
+body.chat-page.dark-mode {
+  color-scheme: dark;
+
+  /* Surfaces & Backgrounds */
+  --ig-white: #12151c;
+  --ig-bg-main: #0b0e14;
+  --ig-bg-sidebar: #12151c;
+  --ig-bg-secondary: #191e28;
+  --ig-bg-hover: #212734;
+  --ig-bg-active: #262e3e;
+  --ig-bg-pill: #1e2430;
+  --ig-bg-bubble-in: #222834;
+  --ig-bg-modal-backdrop: rgba(0, 0, 0, 0.72);
+  --ig-surface: #191e28;
+  --ig-surface-card: #161b24;
+  --ig-hover-bg: #212734;
+
+  /* Borders & Dividers */
+  --ig-border: #262c3a;
+  --ig-border-subtle: #1d222e;
+  --ig-border-input: #31394a;
+
+  /* Typography & Text */
+  --ig-text-primary: #f1f5f9;
+  --ig-text-secondary: #94a3b8;
+  --ig-text-muted: #64748b;
+  --ig-text-link: #38bdf8;
+
+  /* Message Bubbles */
+  --ig-bubble-in-bg: #222834;
+  --ig-bubble-in-text: #f1f5f9;
+  --ig-bubble-out-bg: linear-gradient(135deg, #0095f6 0%, #6366f1 100%);
+  --ig-bubble-out-text: #ffffff;
+
+  /* Shadows */
+  --ig-shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --ig-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --ig-shadow-popover: 0 10px 30px rgba(0, 0, 0, 0.55);
+  --ig-shadow-modal: 0 20px 45px rgba(0, 0, 0, 0.65);
+}
+
+/* Dark Mode Component Overrides (for elements with hardcoded colors) */
+html.dark-mode body.chat-page .ig-chat-header,
+body.chat-page.dark-mode .ig-chat-header {
+  background: rgba(18, 21, 28, 0.92);
+}
+
+html.dark-mode body.chat-page .ig-messages-stream,
+body.chat-page.dark-mode .ig-messages-stream {
+  background: var(--ig-bg-main);
+}
+
+html.dark-mode body.chat-page .ig-you-pill,
+body.chat-page.dark-mode .ig-you-pill {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+
+html.dark-mode body.chat-page .ig-story-avatar-wrap.offline,
+body.chat-page.dark-mode .ig-story-avatar-wrap.offline {
+  background: #2d3544;
+}
+
+html.dark-mode body.chat-page .ig-item-status-dot.offline,
+body.chat-page.dark-mode .ig-item-status-dot.offline,
+html.dark-mode body.chat-page .ig-header-status-dot.offline,
+body.chat-page.dark-mode .ig-header-status-dot.offline {
+  background: #475569;
+}
+
+html.dark-mode body.chat-page .ig-slider,
+body.chat-page.dark-mode .ig-slider {
+  background-color: #334155;
+}
+
+html.dark-mode body.chat-page .ig-header-e2ee-badge,
+body.chat-page.dark-mode .ig-header-e2ee-badge,
+html.dark-mode body.chat-page .ig-empty-badge-pill,
+body.chat-page.dark-mode .ig-empty-badge-pill,
+html.dark-mode body.chat-page .ig-epoch-pill,
+body.chat-page.dark-mode .ig-epoch-pill {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #4ade80;
+}
+
+html.dark-mode body.chat-page .ig-header-e2ee-badge svg,
+body.chat-page.dark-mode .ig-header-e2ee-badge svg,
+html.dark-mode body.chat-page .ig-verify-safety-btn svg,
+body.chat-page.dark-mode .ig-verify-safety-btn svg,
+html.dark-mode body.chat-page .ig-input-footer-hint svg,
+body.chat-page.dark-mode .ig-input-footer-hint svg {
+  color: #4ade80;
+}
+
+html.dark-mode body.chat-page .ig-empty-action-btn:hover,
+body.chat-page.dark-mode .ig-empty-action-btn:hover,
+html.dark-mode body.chat-page .ig-verify-safety-btn:hover,
+body.chat-page.dark-mode .ig-verify-safety-btn:hover {
+  border-color: #3b465b;
+}
+
+html.dark-mode body.chat-page .ig-input-pill:focus-within,
+body.chat-page.dark-mode .ig-input-pill:focus-within {
+  border-color: var(--ig-blue);
+  box-shadow: 0 0 0 1px var(--ig-blue);
+}
+
+html.dark-mode body.chat-page .ig-inchat-search input,
+body.chat-page.dark-mode .ig-inchat-search input {
+  background: var(--ig-bg-secondary);
+  color: var(--ig-text-primary);
+}
+
+html.dark-mode body.chat-page .inchat-nav-btn:hover,
+body.chat-page.dark-mode .inchat-nav-btn:hover {
+  background: var(--ig-bg-hover);
+}
+
+html.dark-mode body.chat-page .ig-file-icon,
+body.chat-page.dark-mode .ig-file-icon {
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+
+html.dark-mode body.chat-page .ig-footer-logout-btn:hover,
+body.chat-page.dark-mode .ig-footer-logout-btn:hover,
+html.dark-mode body.chat-page .ig-settings-btn.danger:hover,
+body.chat-page.dark-mode .ig-settings-btn.danger:hover,
+html.dark-mode body.chat-page .msg-action-btn.danger:hover,
+body.chat-page.dark-mode .msg-action-btn.danger:hover,
+html.dark-mode body.chat-page .ig-pinned-banner-close:hover,
+body.chat-page.dark-mode .ig-pinned-banner-close:hover,
+html.dark-mode body.chat-page .voice-cancel-btn:hover,
+body.chat-page.dark-mode .voice-cancel-btn:hover,
+html.dark-mode body.chat-page .ig-sched-action-btn.danger:hover,
+body.chat-page.dark-mode .ig-sched-action-btn.danger:hover,
+html.dark-mode body.chat-page .ig-member-action-btn.danger:hover,
+body.chat-page.dark-mode .ig-member-action-btn.danger:hover,
+html.dark-mode body.chat-page .menu-item.danger .menu-item-icon,
+body.chat-page.dark-mode .menu-item.danger .menu-item-icon {
+  background: rgba(239, 68, 68, 0.14) !important;
+}
+
+html.dark-mode body.chat-page .inspect-plaintext-box,
+body.chat-page.dark-mode .inspect-plaintext-box,
+html.dark-mode body.chat-page .security-guarantee-box,
+body.chat-page.dark-mode .security-guarantee-box {
+  background: rgba(34, 197, 94, 0.12) !important;
+  border-color: rgba(34, 197, 94, 0.3) !important;
+  color: #86efac !important;
+}
+
+html.dark-mode body.chat-page .ig-pinned-banner,
+body.chat-page.dark-mode .ig-pinned-banner {
+  background: #141821;
+}
+
+html.dark-mode body.chat-page .ig-pinned-banner-inner,
+body.chat-page.dark-mode .ig-pinned-banner-inner {
+  background: var(--ig-bg-secondary);
+  border-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .ig-reply-bar,
+body.chat-page.dark-mode .ig-reply-bar,
+html.dark-mode body.chat-page .ig-edit-bar,
+body.chat-page.dark-mode .ig-edit-bar {
+  background: var(--ig-bg-secondary);
+}
+
+html.dark-mode body.chat-page .message:not(.self) .msg-reply-quote,
+body.chat-page.dark-mode .message:not(.self) .msg-reply-quote {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html.dark-mode body.chat-page .msg-hover-actions,
+body.chat-page.dark-mode .msg-hover-actions {
+  background: var(--ig-bg-secondary);
+  border-color: var(--ig-border);
+  box-shadow: var(--ig-shadow-popover);
+}
+
+html.dark-mode body.chat-page .msg-action-btn,
+body.chat-page.dark-mode .msg-action-btn {
+  color: var(--ig-text-secondary);
+}
+
+html.dark-mode body.chat-page .msg-action-btn:hover,
+body.chat-page.dark-mode .msg-action-btn:hover {
+  background: var(--ig-bg-active);
+}
+
+html.dark-mode body.chat-page .msg-quick-reactions,
+body.chat-page.dark-mode .msg-quick-reactions {
+  border-right-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .msg-reaction-pill,
+body.chat-page.dark-mode .msg-reaction-pill {
+  background: var(--ig-bg-secondary);
+  border-color: var(--ig-border);
+  color: var(--ig-text-primary);
+}
+
+html.dark-mode body.chat-page .msg-reaction-pill:hover,
+body.chat-page.dark-mode .msg-reaction-pill:hover {
+  background: var(--ig-bg-hover);
+}
+
+html.dark-mode body.chat-page .msg-reaction-pill.reacted-by-me,
+body.chat-page.dark-mode .msg-reaction-pill.reacted-by-me {
+  background: rgba(0, 149, 246, 0.2);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #38bdf8;
+}
+
+html.dark-mode body.chat-page .msg-media-doc,
+body.chat-page.dark-mode .msg-media-doc {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+html.dark-mode body.chat-page .msg-media-doc:hover,
+body.chat-page.dark-mode .msg-media-doc:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+html.dark-mode body.chat-page .msg-doc-icon,
+body.chat-page.dark-mode .msg-doc-icon {
+  background: var(--ig-white);
+}
+
+html.dark-mode body.chat-page .ig-popover-tabs,
+body.chat-page.dark-mode .ig-popover-tabs {
+  border-bottom-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .ig-gif-item,
+body.chat-page.dark-mode .ig-gif-item {
+  border-color: var(--ig-border);
+  background: var(--ig-bg-secondary);
+}
+
+html.dark-mode body.chat-page .ig-sticker-item:hover,
+body.chat-page.dark-mode .ig-sticker-item:hover {
+  background: var(--ig-bg-hover);
+}
+
+html.dark-mode body.chat-page .ig-forward-user-item,
+body.chat-page.dark-mode .ig-forward-user-item {
+  border-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .ig-forward-user-item:hover,
+body.chat-page.dark-mode .ig-forward-user-item:hover {
+  background: var(--ig-bg-hover);
+}
+
+/* Voice Recorder & Waveform in Dark Mode */
+html.dark-mode body.chat-page .voice-bar-btn:hover,
+body.chat-page.dark-mode .voice-bar-btn:hover {
+  background: var(--ig-bg-active);
+}
+
+html.dark-mode body.chat-page .voice-preview-wave-bars .preview-bar,
+body.chat-page.dark-mode .voice-preview-wave-bars .preview-bar,
+html.dark-mode body.chat-page .message:not(.self) .waveform-bar,
+body.chat-page.dark-mode .message:not(.self) .waveform-bar {
+  background: #334155;
+}
+
+/* Scheduled Messages in Dark Mode */
+html.dark-mode body.chat-page .ig-scheduled-bar,
+body.chat-page.dark-mode .ig-scheduled-bar {
+  background: rgba(37, 99, 235, 0.15);
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+html.dark-mode body.chat-page .ig-scheduled-bar-content,
+body.chat-page.dark-mode .ig-scheduled-bar-content {
+  color: #93c5fd;
+}
+
+html.dark-mode body.chat-page .ig-sched-btn-link,
+body.chat-page.dark-mode .ig-sched-btn-link {
+  color: #60a5fa;
+}
+
+html.dark-mode body.chat-page .ig-sched-pill-badge,
+body.chat-page.dark-mode .ig-sched-pill-badge {
+  background: rgba(37, 99, 235, 0.22);
+  color: #60a5fa;
+}
+
+html.dark-mode body.chat-page .ig-sched-sidebar-btn:hover,
+body.chat-page.dark-mode .ig-sched-sidebar-btn:hover,
+html.dark-mode body.chat-page .ig-sched-card:hover,
+body.chat-page.dark-mode .ig-sched-card:hover,
+html.dark-mode body.chat-page .ig-member-action-btn:hover,
+body.chat-page.dark-mode .ig-member-action-btn:hover {
+  border-color: #3b465b;
+}
+
+html.dark-mode body.chat-page .ig-sched-preset-pill:hover,
+body.chat-page.dark-mode .ig-sched-preset-pill:hover,
+html.dark-mode body.chat-page .ig-sched-preset-pill.active,
+body.chat-page.dark-mode .ig-sched-preset-pill.active {
+  background: rgba(37, 99, 235, 0.2);
+  border-color: rgba(59, 130, 246, 0.5);
+  color: #60a5fa;
+}
+
+html.dark-mode body.chat-page .ig-sched-info-box,
+body.chat-page.dark-mode .ig-sched-info-box,
+html.dark-mode body.chat-page .ig-sched-preview-box,
+body.chat-page.dark-mode .ig-sched-preview-box {
+  background: var(--ig-bg-secondary);
+  border-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .ig-sched-textarea,
+body.chat-page.dark-mode .ig-sched-textarea,
+html.dark-mode body.chat-page .ig-sched-dt-picker,
+body.chat-page.dark-mode .ig-sched-dt-picker,
+html.dark-mode body.chat-page .modal input[type="text"],
+body.chat-page.dark-mode .modal input[type="text"] {
+  background: var(--ig-bg-secondary);
+  color: var(--ig-text-primary);
+  border-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .ig-sched-status-badge.pending,
+body.chat-page.dark-mode .ig-sched-status-badge.pending {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html.dark-mode body.chat-page .ig-sched-status-badge.sent,
+body.chat-page.dark-mode .ig-sched-status-badge.sent {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+html.dark-mode body.chat-page .ig-sched-status-badge.cancelled,
+body.chat-page.dark-mode .ig-sched-status-badge.cancelled {
+  background: var(--ig-bg-pill);
+  color: var(--ig-text-secondary);
+  border-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .ig-sched-action-btn.send-now,
+body.chat-page.dark-mode .ig-sched-action-btn.send-now {
+  background: rgba(37, 99, 235, 0.18);
+  border-color: rgba(59, 130, 246, 0.35);
+  color: #60a5fa;
+}
+
+html.dark-mode body.chat-page .ig-sched-action-btn.send-now:hover,
+body.chat-page.dark-mode .ig-sched-action-btn.send-now:hover {
+  background: rgba(37, 99, 235, 0.28);
+}
+
+/* Groups & Disappearing Messages in Dark Mode */
+html.dark-mode body.chat-page .ig-group-item.active,
+body.chat-page.dark-mode .ig-group-item.active {
+  background-color: var(--ig-bg-active);
+}
+
+html.dark-mode body.chat-page .ig-group-badge-role.admin,
+body.chat-page.dark-mode .ig-group-badge-role.admin {
+  background: rgba(37, 99, 235, 0.18);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+html.dark-mode body.chat-page .ig-group-badge-role.member,
+body.chat-page.dark-mode .ig-group-badge-role.member {
+  background: var(--ig-bg-secondary);
+  color: var(--ig-text-secondary);
+  border-color: var(--ig-border);
+}
+
+html.dark-mode body.chat-page .msg-group-sender,
+body.chat-page.dark-mode .msg-group-sender {
+  color: #818cf8;
+}
+
+html.dark-mode body.chat-page .msg-group-sender-badge,
+body.chat-page.dark-mode .msg-group-sender-badge {
+  background: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc;
+}
+
+html.dark-mode body.chat-page .view-once-bubble-card,
+body.chat-page.dark-mode .view-once-bubble-card {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html.dark-mode body.chat-page .report-option,
+body.chat-page.dark-mode .report-option {
+  color: var(--ig-text-primary);
+}
+
+/* Re-apply Vanish Mode precedence over Dark Mode when Vanish Mode is active */
+html.dark-mode body.vanish-mode-active,
+body.vanish-mode-active.dark-mode {
+  --ig-chat-bg: #0b0716;
+  --ig-white: #130d22;
+  --ig-bg-main: #07040e;
+  --ig-bg-secondary: #1c1432;
+  --ig-bg-hover: #24193f;
+  --ig-border: #281944;
+  --ig-text-primary: #f5f2fa;
+  --ig-text-secondary: #9f91ba;
+  --ig-bg-bubble-in: #1c1432;
+  --ig-bubble-in-bg: #1c1432;
+  --ig-bubble-in-text: #f5f2fa;
+}
+
+body.vanish-mode-active.dark-mode .ig-messages-stream,
+html.dark-mode body.vanish-mode-active .ig-messages-stream {
+  background: radial-gradient(circle at 50% 20%, #1e0d38 0%, #090414 100%) !important;
 }
 
 

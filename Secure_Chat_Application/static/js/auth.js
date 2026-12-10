@@ -379,8 +379,38 @@ function initLoginPage() {
   });
 }
 
+/* ─── Auth Theme Sync (Dark / Light Mode) ─── */
+function initAuthTheme() {
+  const apply = (theme) => {
+    const isLight = theme === 'light';
+    document.documentElement.classList.toggle('light-mode', isLight);
+    document.body.classList.toggle('light-mode', isLight);
+    const btn = document.getElementById('authThemeToggleBtn');
+    if (btn) {
+      btn.title = isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+      btn.setAttribute('aria-pressed', String(!isLight));
+    }
+  };
+
+  let saved = 'dark';
+  try {
+    saved = localStorage.getItem('tmeee_theme') || 'dark';
+  } catch (_) {}
+  apply(saved);
+
+  document.getElementById('authThemeToggleBtn')?.addEventListener('click', () => {
+    const isCurrentlyLight = document.body.classList.contains('light-mode');
+    const next = isCurrentlyLight ? 'dark' : 'light';
+    try {
+      localStorage.setItem('tmeee_theme', next);
+    } catch (_) {}
+    apply(next);
+  });
+}
+
 /* ─── Auto-detect and init correct page ─── */
 document.addEventListener('DOMContentLoaded', () => {
+  initAuthTheme();
   if (document.getElementById('registerForm')) initRegisterPage();
   if (document.getElementById('loginForm'))    initLoginPage();
 });

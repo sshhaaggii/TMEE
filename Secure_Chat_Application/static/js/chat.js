@@ -23,6 +23,84 @@
 
 'use strict';
 
+/* ─── Theme Manager (Light / Dark Mode) ─── */
+const ThemeManager = {
+  STORAGE_KEY: 'tmeee_theme',
+
+  init() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(this.STORAGE_KEY);
+    } catch (_) {}
+
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const initialTheme = saved || (prefersDark ? 'dark' : 'light');
+    this.apply(initialTheme, false);
+
+    const toggleBtn = document.getElementById('darkModeToggleBtn');
+    const profileSwitch = document.getElementById('profileDarkModeSwitch');
+
+    toggleBtn?.addEventListener('click', () => this.toggle());
+    profileSwitch?.addEventListener('change', (e) => {
+      this.setTheme(e.target.checked ? 'dark' : 'light', true);
+    });
+
+    // Keep multiple open tabs synchronized
+    window.addEventListener('storage', (e) => {
+      if (e.key === this.STORAGE_KEY && (e.newValue === 'dark' || e.newValue === 'light')) {
+        this.apply(e.newValue, true);
+      }
+    });
+  },
+
+  isDark() {
+    return document.body.classList.contains('dark-mode') || document.documentElement.classList.contains('dark-mode');
+  },
+
+  setTheme(theme, notify = false) {
+    const normalized = theme === 'dark' ? 'dark' : 'light';
+    try {
+      localStorage.setItem(this.STORAGE_KEY, normalized);
+    } catch (_) {}
+    this.apply(normalized, true);
+    if (notify && typeof Toast !== 'undefined') {
+      Toast.show(
+        'info',
+        normalized === 'dark' ? 'Dark Mode Enabled' : 'Light Mode Enabled',
+        normalized === 'dark' ? 'Switched to dark theme.' : 'Switched to light theme.',
+        2000
+      );
+    }
+  },
+
+  toggle() {
+    this.setTheme(this.isDark() ? 'light' : 'dark', true);
+  },
+
+  apply(theme, animate = false) {
+    const isDark = theme === 'dark';
+    if (animate) {
+      document.body.classList.add('theme-transitioning');
+      setTimeout(() => document.body.classList.remove('theme-transitioning'), 300);
+    }
+
+    document.documentElement.classList.toggle('dark-mode', isDark);
+    document.body.classList.toggle('dark-mode', isDark);
+
+    const toggleBtn = document.getElementById('darkModeToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('is-dark', isDark);
+      toggleBtn.setAttribute('aria-pressed', String(isDark));
+      toggleBtn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+    }
+
+    const profileSwitch = document.getElementById('profileDarkModeSwitch');
+    if (profileSwitch) {
+      profileSwitch.checked = isDark;
+    }
+  }
+};
+
 /* ─── Toast Notifications ─── */
 const Toast = {
   container: null,
@@ -5790,6 +5868,7 @@ const DisappearingMessagesManager = {
 
 /* ─── Master Event Delegations & Initialization ─── */
 document.addEventListener('DOMContentLoaded', async () => {
+  ThemeManager.init();
   Toast.init();
   initPrivacySettings();
 
