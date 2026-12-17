@@ -32,6 +32,18 @@ class TestEmailVerification(unittest.TestCase):
         create_app()
         app.config["TESTING"] = True
 
+    def setUp(self):
+        self._env_patch = patch.multiple(
+            config,
+            RESEND_API_KEY="",
+            SMTP_USER="",
+            SMTP_PASSWORD="",
+        )
+        self._env_patch.start()
+
+    def tearDown(self):
+        self._env_patch.stop()
+
     def _get_csrf(self, client, path="/register"):
         r = client.get(path)
         html = r.get_data(as_text=True)

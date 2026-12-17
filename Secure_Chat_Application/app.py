@@ -321,13 +321,15 @@ def register_post():
             "message": (
                 f"Verification code sent to {email}. Enter the 6-digit code to activate your account."
                 if send_res["sent"]
-                else f"Account created! Enter the verification code below to verify {email}."
+                else f"Account created, but email delivery failed for {email}."
             ),
             "requires_verification": True,
             "email": email,
             "email_sent": send_res["sent"],
             "email_provider": send_res["provider"],
         }
+        if not send_res["sent"] and send_res.get("error"):
+            payload["email_error"] = send_res["error"]
         if not config.is_email_configured():
             # Only expose fallback OTP when no real SMTP / Resend server is configured
             payload["dev_otp"] = verif["otp"]
@@ -401,12 +403,14 @@ def api_resend_verification():
         "message": (
             f"A fresh verification code was sent to {user['email']}."
             if send_res["sent"]
-            else f"Generated a fresh verification code for {user['email']}."
+            else f"Could not deliver email to {user['email']}."
         ),
         "email": user["email"],
         "email_sent": send_res["sent"],
         "email_provider": send_res["provider"],
     }
+    if not send_res["sent"] and send_res.get("error"):
+        payload["email_error"] = send_res["error"]
     if not config.is_email_configured():
         payload["dev_otp"] = verif["otp"]
         payload["smtp_configured"] = False

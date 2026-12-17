@@ -83,6 +83,7 @@ def send_verification_email(to_email: str, username: str, otp: str, verify_url: 
                 headers={
                     "Authorization": f"Bearer {config.RESEND_API_KEY}",
                     "Content-Type": "application/json",
+                    "User-Agent": "TMEEE-SecureChat/1.0",
                 },
                 method="POST",
             )
@@ -90,6 +91,10 @@ def send_verification_email(to_email: str, username: str, otp: str, verify_url: 
                 if 200 <= resp.status < 300:
                     logger.info("Verification email sent via Resend to %s", to_email)
                     return {"sent": True, "provider": "resend", "error": None}
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="ignore")
+            logger.error("Resend email delivery failed for %s: HTTP %s - %s", to_email, e.code, err_body)
+            return {"sent": False, "provider": "resend", "error": err_body or str(e)}
         except Exception as e:
             logger.error("Resend email delivery failed for %s: %s", to_email, e)
             return {"sent": False, "provider": "resend", "error": str(e)}

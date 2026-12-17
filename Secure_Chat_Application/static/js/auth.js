@@ -307,6 +307,14 @@ function initRegisterPage() {
         devOtpNotice.style.display = 'block';
         devOtpNotice.innerHTML =
           `<strong>Email SMTP not configured yet:</strong> Add <code>SMTP_USER</code> &amp; <code>SMTP_PASSWORD</code> (or <code>RESEND_API_KEY</code>) to send to your real inbox.<br>Verification Code: <strong style="letter-spacing:2px;">${data.dev_otp}</strong>`;
+      } else if (!data.email_sent && data.email_error) {
+        let friendlyErr = data.email_error;
+        try {
+          const parsed = JSON.parse(data.email_error);
+          if (parsed?.message) friendlyErr = parsed.message;
+        } catch (_) {}
+        devOtpNotice.style.display = 'block';
+        devOtpNotice.textContent = `Email delivery note: ${friendlyErr}`;
       } else {
         devOtpNotice.style.display = 'none';
       }
@@ -347,10 +355,20 @@ function initRegisterPage() {
       const { status, data } = await postJSON('/api/resend-verification', { email: targetEmail });
       if (status === 200 && data.ok) {
         ToastManager.show('info', 'Code Sent', data.message ?? 'A fresh verification code has been generated.');
-        if (devOtpNotice && data.dev_otp) {
-          devOtpNotice.style.display = 'block';
-          devOtpNotice.innerHTML =
-            `<strong>Email SMTP not configured yet:</strong> Verification Code: <strong style="letter-spacing:2px;">${data.dev_otp}</strong>`;
+        if (devOtpNotice) {
+          if (data.dev_otp) {
+            devOtpNotice.style.display = 'block';
+            devOtpNotice.innerHTML =
+              `<strong>Email SMTP not configured yet:</strong> Verification Code: <strong style="letter-spacing:2px;">${data.dev_otp}</strong>`;
+          } else if (!data.email_sent && data.email_error) {
+            let friendlyErr = data.email_error;
+            try {
+              const parsed = JSON.parse(data.email_error);
+              if (parsed?.message) friendlyErr = parsed.message;
+            } catch (_) {}
+            devOtpNotice.style.display = 'block';
+            devOtpNotice.textContent = `Email delivery note: ${friendlyErr}`;
+          }
         }
       } else {
         ToastManager.show('error', 'Resend Failed', data.error ?? 'Please try again shortly.');
