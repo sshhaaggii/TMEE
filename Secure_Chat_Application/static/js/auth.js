@@ -325,9 +325,14 @@ function initLoginPage() {
     ToastManager.show('info', 'Coming Soon', 'Password reset will be available in the next phase.');
   });
 
+  const isValidLoginId = (val) => {
+    const trimmed = (val || '').trim();
+    return trimmed.includes('@') ? Validator.validateEmail(trimmed) : Validator.validateUsername(trimmed);
+  };
+
   /* Live blur validation */
   emailInp?.addEventListener('blur', () => {
-    Validator.validateEmail(emailInp.value)
+    isValidLoginId(emailInp.value)
       ? Validator.setValid(emailInp, document.getElementById('loginEmailError'))
       : Validator.setError(emailInp, document.getElementById('loginEmailError'));
   });
@@ -341,7 +346,7 @@ function initLoginPage() {
     e.preventDefault();
     let valid = true;
 
-    if (!Validator.validateEmail(emailInp.value)) {
+    if (!isValidLoginId(emailInp.value)) {
       Validator.setError(emailInp, document.getElementById('loginEmailError'));
       valid = false;
     }

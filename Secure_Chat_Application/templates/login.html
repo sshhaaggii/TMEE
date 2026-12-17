@@ -74,9 +74,9 @@
                 <!-- CSRF token -->
                 <input type="hidden" id="csrf_token" name="csrf_token" value="{{ csrf_token() }}" />
 
-                <!-- Email -->
+                <!-- Email or Username -->
                 <div class="form-group">
-                    <label class="form-label" for="loginEmail">Email Address</label>
+                    <label class="form-label" for="loginEmail">Email or Username</label>
                     <div class="input-wrapper">
                         <span class="input-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -84,10 +84,10 @@
                                 <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                             </svg>
                         </span>
-                        <input type="email" id="loginEmail" name="email" class="form-control"
-                            placeholder="your@email.com" autocomplete="email" required />
+                        <input type="text" id="loginEmail" name="email" class="form-control"
+                            placeholder="your@email.com or username" autocomplete="username" required />
                     </div>
-                    <span class="field-error" id="loginEmailError">Please enter a valid email.</span>
+                    <span class="field-error" id="loginEmailError">Please enter a valid email or username.</span>
                 </div>
 
                 <!-- Password -->

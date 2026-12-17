@@ -35,6 +35,7 @@ from flask import (
 from flask_wtf import CSRFProtect
 from flask_wtf.csrf import CSRFError, generate_csrf
 from flask_socketio import SocketIO, emit, join_room, leave_room, disconnect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import config
 from encryption.crypto import (
@@ -47,6 +48,8 @@ from encryption.crypto import (
 # ─── App Setup ──────────────────────────────────────────────────────────────
 
 app = Flask(__name__)
+if os.environ.get("RENDER") or os.environ.get("FLASK_ENV", "").lower() == "production":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.secret_key          = config.SECRET_KEY
 app.config["WTF_CSRF_TIME_LIMIT"] = config.WTF_CSRF_TIME_LIMIT
 app.config["SESSION_COOKIE_HTTPONLY"] = config.SESSION_COOKIE_HTTPONLY
@@ -176,9 +179,16 @@ def _json_ok(data: dict = None, status: int = 200):
 
 
 def get_user_by_email(email: str):
-    """Fetch a user row by email (parameterized). Returns None if not found."""
+    """Fetch a user row by email case-insensitively (parameterized). Returns None if not found."""
     return get_db().execute(
-        "SELECT * FROM users WHERE email = ?", (email,)
+        "SELECT * FROM users WHERE LOWER(email) = LOWER(?)", (email,)
+    ).fetchone()
+
+
+def get_user_by_username(username: str):
+    """Fetch a user row by username case-insensitively (parameterized). Returns None if not found."""
+    return get_db().execute(
+        "SELECT * FROM users WHERE LOWER(username) = LOWER(?)", (username,)
     ).fetchone()
 
 
@@ -252,15 +262,15 @@ def register_post():
 
     db = get_db()
 
-    # ── Uniqueness checks (parameterized) ────────────────────────
+    # ── Uniqueness checks (parameterized, case-insensitive) ──────
     existing_email = db.execute(
-        "SELECT id FROM users WHERE email = ?", (email,)
+        "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", (email,)
     ).fetchone()
     if existing_email:
         return _json_error("An account with that email address already exists.")
 
     existing_username = db.execute(
-        "SELECT id FROM users WHERE username = ?", (username,)
+        "SELECT id FROM users WHERE LOWER(username) = LOWER(?)", (username,)
     ).fetchone()
     if existing_username:
         return _json_error("That username is already taken. Please choose another.")
@@ -324,18 +334,23 @@ def login_post():
         else:
             _login_failures.pop(client_ip, None)
 
-    email    = sanitise_email(data.get("email", ""))
-    password = str(data.get("password") or "")
+    raw_identifier = str(data.get("email") or data.get("username") or "").strip()
+    password       = str(data.get("password") or "")
 
     # ── Basic format checks ──────────────────────────────────────
-    if not email or not password:
-        return _json_error("Email and password are required.")
+    if not raw_identifier or not password:
+        return _json_error("Email/username and password are required.")
 
-    if not is_valid_email(email):
-        return _json_error("Invalid email or password.")   # deliberate generic message
-
-    # ── Lookup user (parameterized) ──────────────────────────────
-    user = get_user_by_email(email)
+    if "@" in raw_identifier:
+        email = sanitise_email(raw_identifier)
+        if not is_valid_email(email):
+            return _json_error("Invalid email or password.")   # deliberate generic message
+        user = get_user_by_email(email)
+    else:
+        uname = sanitise_username(raw_identifier)
+        if not is_valid_username(uname):
+            return _json_error("Invalid email or password.")
+        user = get_user_by_username(uname)
 
     # Always run verify even on miss (constant-time behaviour)
     dummy_hash = "pbkdf2:sha256:600000$x$" + "a" * 64
@@ -571,6 +586,27 @@ def get_my_profile():
 
 
 # ── Session status (AJAX helper for JS) ──────────────────────────────────────
+
+@app.route("/api/health")
+def api_health():
+    """Database connectivity & persistence health endpoint."""
+    try:
+        engine = get_active_engine()
+        db = get_db()
+        row = db.execute("SELECT COUNT(*) AS user_count FROM users").fetchone()
+        return _json_ok({
+            "db_connected": True,
+            "db_engine": engine,
+            "persistent_storage": engine == "supabase",
+            "users_count": row["user_count"] if row else 0,
+        })
+    except Exception as e:
+        return jsonify({
+            "ok": False,
+            "db_connected": False,
+            "error": str(e),
+        }), 500
+
 
 @app.route("/api/session")
 def api_session():

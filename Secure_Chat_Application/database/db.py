@@ -100,36 +100,44 @@ class UnifiedConnection:
 
         if self.is_postgres:
             # Normalize SQLite-isms to PostgreSQL syntax
-            # 1. Translate COLLATE NOCASE
-            # Replace: WHERE col = ? COLLATE NOCASE -> WHERE LOWER(col) = LOWER(?)
+            # 1. Translate COLLATE NOCASE (supports col or table.col)
             query = re.sub(
-                r'(\w+)\s*=\s*\?\s*COLLATE\s+NOCASE',
+                r'([\w.]+)\s*=\s*\?\s*COLLATE\s+NOCASE',
                 r'LOWER(\1) = LOWER(?)',
                 query,
                 flags=re.IGNORECASE
             )
-            # Remove any trailing COLLATE NOCASE in other contexts
             query = re.sub(r'COLLATE\s+NOCASE', '', query, flags=re.IGNORECASE)
 
-            # 2. Translate datetime('now') -> NOW()
-            query = re.sub(r"datetime\('now'\)", "NOW()", query, flags=re.IGNORECASE)
+            # 2. Translate datetime('now') -> NOW()::TEXT
+            query = re.sub(r"datetime\('now'\)", "NOW()::TEXT", query, flags=re.IGNORECASE)
 
-            # 3. Translate ? -> %s
+            # 3. Translate INSERT OR IGNORE -> INSERT ... ON CONFLICT DO NOTHING
+            had_or_ignore = bool(re.match(r'^INSERT\s+OR\s+IGNORE\s+INTO\b', query, flags=re.IGNORECASE))
+            if had_or_ignore:
+                query = re.sub(r'^INSERT\s+OR\s+IGNORE\s+INTO\b', 'INSERT INTO', query, flags=re.IGNORECASE)
+                if "ON CONFLICT" not in query.upper():
+                    query = query.rstrip("; ") + " ON CONFLICT DO NOTHING"
+
+            # 4. Translate ? -> %s
             query = query.replace("?", "%s")
 
-            # 4. Translate recipient_id -> receiver_id and tag -> authentication_tag
-            if is_insert or query.upper().startswith("UPDATE"):
+            upper_q = query.lstrip().upper()
+            is_insert = upper_q.startswith("INSERT")
+
+            # 5. Translate recipient_id -> receiver_id and tag -> authentication_tag
+            if is_insert or upper_q.startswith("UPDATE"):
                 query = re.sub(r'\brecipient_id\b', 'receiver_id', query)
                 query = re.sub(r'\btag\b', 'authentication_tag', query)
 
-            # 5. Handle auto-generated primary key for INSERT
-            if is_insert and "RETURNING" not in query.upper():
+            # 6. Handle auto-generated primary key for INSERT
+            if is_insert and "RETURNING" not in upper_q and not had_or_ignore:
                 query = query.rstrip("; ") + " RETURNING id;"
 
             cursor = self.conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
             cursor.execute(query, params)
 
-            if is_insert:
+            if is_insert and cursor.description:
                 try:
                     res = cursor.fetchone()
                     if res and "id" in res:
@@ -241,15 +249,27 @@ def get_db() -> UnifiedConnection:
     if engine == "supabase":
         pool = _get_pg_pool()
         if pool:
-            try:
-                pg_conn = pool.getconn()
-                # Ensure connection is responsive
-                pg_conn.autocommit = False
-                g.pg_conn = pg_conn
-                g.unified_db = UnifiedConnection(pg_conn, is_postgres=True)
-                return g.unified_db
-            except Exception as e:
-                logger.error("Error leasing connection from Supabase pool: %s", e)
+            for attempt in range(2):
+                pg_conn = None
+                try:
+                    pg_conn = pool.getconn()
+                    if pg_conn.closed:
+                        pool.putconn(pg_conn, close=True)
+                        continue
+                    pg_conn.autocommit = False
+                    # Liveness check so stale/idle-dropped SSL sockets are recycled cleanly
+                    with pg_conn.cursor() as ping_cur:
+                        ping_cur.execute("SELECT 1")
+                    g.pg_conn = pg_conn
+                    g.unified_db = UnifiedConnection(pg_conn, is_postgres=True)
+                    return g.unified_db
+                except Exception as e:
+                    logger.warning("Recycling stale PostgreSQL connection (attempt %d): %s", attempt + 1, e)
+                    if pg_conn is not None:
+                        try:
+                            pool.putconn(pg_conn, close=True)
+                        except Exception:
+                            pass
 
     # SQLite fallback
     os.makedirs(os.path.dirname(config.DATABASE), exist_ok=True)
@@ -271,13 +291,20 @@ def close_db(exc=None) -> None:
     pg_conn = g.pop("pg_conn", None)
     if pg_conn is not None and _pg_pool is not None:
         try:
-            if exc:
-                pg_conn.rollback()
+            if pg_conn.closed:
+                _pg_pool.putconn(pg_conn, close=True)
             else:
-                pg_conn.commit()
-            _pg_pool.putconn(pg_conn)
+                if exc:
+                    pg_conn.rollback()
+                else:
+                    pg_conn.commit()
+                _pg_pool.putconn(pg_conn)
         except Exception as e:
             logger.warning("Error returning connection to Supabase pool: %s", e)
+            try:
+                _pg_pool.putconn(pg_conn, close=True)
+            except Exception:
+                pass
 
     # Handle SQLite
     sqlite_conn = g.pop("sqlite_conn", None)

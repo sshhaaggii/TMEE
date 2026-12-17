@@ -25,8 +25,14 @@ class Config:
     BASE_DIR: str = BASE_DIR
     DATABASE: str = os.path.join(BASE_DIR, "database", "chat.db")
 
-    # ── Supabase PostgreSQL Database Configuration ─────────────
-    DATABASE_URL: str = os.environ.get("DATABASE_URL", "").strip()
+    # ── Supabase / Cloud PostgreSQL Database Configuration ────
+    DATABASE_URL: str = (
+        os.environ.get("DATABASE_URL")
+        or os.environ.get("SUPABASE_DB_URL")
+        or os.environ.get("POSTGRES_URL")
+        or os.environ.get("POSTGRESQL_URL")
+        or ""
+    ).strip()
 
     SUPABASE_DB_HOST: str     = os.environ.get("SUPABASE_DB_HOST", "").strip()
     SUPABASE_DB_PORT: int     = int(os.environ.get("SUPABASE_DB_PORT", "5432") or "5432")
@@ -77,7 +83,9 @@ class Config:
             url = cls.DATABASE_URL
             if url.startswith("postgres://"):
                 url = "postgresql://" + url[len("postgres://"):]
-            if "sslmode=" not in url:
+            # Only force sslmode=require for external hosts (with dots in hostname) when not specified
+            host_part = url.split("@")[-1].split("/")[0].split(":")[0]
+            if "sslmode=" not in url and "." in host_part and host_part not in ("127.0.0.1", "localhost"):
                 delim = "&" if "?" in url else "?"
                 url = f"{url}{delim}sslmode={cls.SUPABASE_DB_SSLMODE}"
             return url
@@ -99,7 +107,11 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG: bool = False
-    SESSION_COOKIE_SECURE: bool = True
+    SESSION_COOKIE_SECURE: bool = os.environ.get("SESSION_COOKIE_SECURE", "True").lower() in ("true", "1", "yes")
 
 
-config = DevelopmentConfig()
+_is_prod = (
+    os.environ.get("FLASK_ENV", "").lower() == "production"
+    or bool(os.environ.get("RENDER"))
+)
+config = ProductionConfig() if _is_prod else DevelopmentConfig()
