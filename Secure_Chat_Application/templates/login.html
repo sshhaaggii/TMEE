@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Sign in to SecureChat — your end-to-end encrypted private messenger." />
     <title>Login — SecureChat</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='2.2') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='2.3') }}" />
     <script>
       (function () {
         try {
@@ -125,6 +125,28 @@
 
             </form>
 
+            <!-- Inline Email Verification Prompt (if account is unverified) -->
+            <div id="loginVerifySection" class="verify-email-section" style="display:none; margin-top:16px;">
+                <p class="auth-subtitle" style="text-align:center; margin-bottom:10px;">
+                    Your email <strong id="loginVerifyEmailDisplay" style="color:var(--accent-primary);"></strong> is not verified yet.
+                </p>
+                <div id="loginDevOtpNotice" class="verify-dev-notice" style="display:none;"></div>
+                <div class="form-group" style="margin-bottom:12px;">
+                    <label class="form-label" for="loginVerifyOtpInput">6-Digit Verification Code</label>
+                    <input type="text" id="loginVerifyOtpInput" class="form-control verify-otp-input" inputmode="numeric"
+                        autocomplete="one-time-code" maxlength="6" placeholder="000000" />
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button type="button" class="btn btn-primary" id="loginVerifySubmitBtn" style="margin-top:0; flex:1;">
+                        <span class="btn-text">Verify &amp; Continue</span>
+                        <div class="spinner"></div>
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="loginResendVerifyBtn" style="width:auto; padding:0 14px; margin-top:0;">
+                        Resend
+                    </button>
+                </div>
+            </div>
+
             <!-- E2EE Badge -->
             <div style="text-align:center;">
                 <div class="e2ee-badge">
@@ -185,7 +207,7 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/auth.js', v='2.0') }}"></script>
 </body>
 
 </html>

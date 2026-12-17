@@ -2300,5 +2300,50 @@ body.auth-page.light-mode .modal {
   color: #0f172a;
 }
 
+/* ─── Email Verification UI Styles ─── */
+.verify-email-section {
+  animation: auth-enter 0.25s ease;
+}
+
+.verify-email-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(0, 212, 255, 0.12);
+  border: 1px solid rgba(0, 212, 255, 0.35);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+}
+
+.verify-otp-input {
+  padding-left: 14px !important;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: 8px;
+}
+
+.verify-dev-notice {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+html.light-mode body.auth-page .verify-dev-notice,
+body.auth-page.light-mode .verify-dev-notice {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
 
 

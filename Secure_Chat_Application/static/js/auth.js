@@ -263,11 +263,18 @@ function initRegisterPage() {
         email:           emailInp.value.trim(),
         password:        pwdInp.value,
         confirmPassword: confInp.value,
+        verify_flow:     true,
       });
 
       if (status === 201 && data.ok) {
-        ToastManager.show('success', 'Account Created!', data.message ?? 'Redirecting to login…');
-        setTimeout(() => { window.location.href = '/login'; }, 2000);
+        if (data.requires_verification) {
+          setLoading(btn, false);
+          showVerifyStep(data);
+          ToastManager.show('info', 'Verify Your Email', data.message ?? 'Check your inbox for the 6-digit code.');
+        } else {
+          ToastManager.show('success', 'Account Created!', data.message ?? 'Redirecting to login…');
+          setTimeout(() => { window.location.href = '/login'; }, 2000);
+        }
       } else {
         const msg = data.error ?? 'Registration failed. Please try again.';
         ToastManager.show('error', 'Registration Error', msg);
@@ -276,6 +283,82 @@ function initRegisterPage() {
     } catch (err) {
       ToastManager.show('error', 'Network Error', 'Could not reach the server. Please try again.');
       setLoading(btn, false);
+    }
+  });
+
+  /* Email Verification Step Helpers */
+  const verifySection = document.getElementById('verifyEmailSection');
+  const verifyOtpForm = document.getElementById('verifyOtpForm');
+  const verifyOtpInput = document.getElementById('verifyOtpInput');
+  const verifyOtpErr = document.getElementById('verifyOtpError');
+  const verifyEmailBtn = document.getElementById('verifyEmailBtn');
+  const resendBtn = document.getElementById('resendVerifyBtn');
+  const devOtpNotice = document.getElementById('devOtpNotice');
+  const verifyEmailDisplay = document.getElementById('verifyEmailDisplay');
+  const verifyEmailHidden = document.getElementById('verifyEmailHidden');
+
+  function showVerifyStep(data) {
+    form.style.display = 'none';
+    if (verifySection) verifySection.style.display = 'block';
+    if (verifyEmailDisplay) verifyEmailDisplay.textContent = data.email || emailInp.value.trim();
+    if (verifyEmailHidden) verifyEmailHidden.value = data.email || emailInp.value.trim();
+    if (devOtpNotice) {
+      if (data.dev_otp) {
+        devOtpNotice.style.display = 'block';
+        devOtpNotice.innerHTML =
+          `<strong>Email SMTP not configured yet:</strong> Add <code>SMTP_USER</code> &amp; <code>SMTP_PASSWORD</code> (or <code>RESEND_API_KEY</code>) to send to your real inbox.<br>Verification Code: <strong style="letter-spacing:2px;">${data.dev_otp}</strong>`;
+      } else {
+        devOtpNotice.style.display = 'none';
+      }
+    }
+    verifyOtpInput?.focus();
+  }
+
+  verifyOtpForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const otp = (verifyOtpInput?.value || '').trim();
+    const targetEmail = (verifyEmailHidden?.value || emailInp.value).trim();
+    if (!/^\d{6}$/.test(otp)) {
+      Validator.setError(verifyOtpInput, verifyOtpErr);
+      return;
+    }
+    Validator.clearState(verifyOtpInput, verifyOtpErr);
+    setLoading(verifyEmailBtn, true);
+    try {
+      const { status, data } = await postJSON('/api/verify-email', { email: targetEmail, otp });
+      if (status === 200 && data.ok) {
+        ToastManager.show('success', 'Email Verified!', data.message ?? 'Redirecting to sign in…');
+        setTimeout(() => { window.location.href = data.redirect ?? '/login?verified=1'; }, 1200);
+      } else {
+        ToastManager.show('error', 'Verification Failed', data.error ?? 'Invalid verification code.');
+        setLoading(verifyEmailBtn, false);
+      }
+    } catch (_) {
+      ToastManager.show('error', 'Network Error', 'Could not reach the server.');
+      setLoading(verifyEmailBtn, false);
+    }
+  });
+
+  resendBtn?.addEventListener('click', async () => {
+    const targetEmail = (verifyEmailHidden?.value || emailInp.value).trim();
+    if (!targetEmail) return;
+    resendBtn.disabled = true;
+    try {
+      const { status, data } = await postJSON('/api/resend-verification', { email: targetEmail });
+      if (status === 200 && data.ok) {
+        ToastManager.show('info', 'Code Sent', data.message ?? 'A fresh verification code has been generated.');
+        if (devOtpNotice && data.dev_otp) {
+          devOtpNotice.style.display = 'block';
+          devOtpNotice.innerHTML =
+            `<strong>Email SMTP not configured yet:</strong> Verification Code: <strong style="letter-spacing:2px;">${data.dev_otp}</strong>`;
+        }
+      } else {
+        ToastManager.show('error', 'Resend Failed', data.error ?? 'Please try again shortly.');
+      }
+    } catch (_) {
+      ToastManager.show('error', 'Network Error', 'Could not resend code.');
+    } finally {
+      setTimeout(() => { resendBtn.disabled = false; }, 5000);
     }
   });
 }
@@ -369,6 +452,10 @@ function initLoginPage() {
         setTimeout(() => {
           window.location.href = data.redirect ?? '/chat';
         }, 1200);
+      } else if (status === 403 && data.requires_verification) {
+        ToastManager.show('info', 'Verification Required', data.error ?? 'Please verify your email address.');
+        setLoading(btn, false);
+        showLoginVerifyPrompt(data.email || emailInp.value.trim());
       } else {
         const msg = data.error ?? 'Invalid email or password.';
         ToastManager.show('error', 'Login Failed', msg);
@@ -380,6 +467,69 @@ function initLoginPage() {
     } catch (err) {
       ToastManager.show('error', 'Network Error', 'Could not reach the server. Please try again.');
       setLoading(btn, false);
+    }
+  });
+
+  /* Inline Email Verification on Login */
+  const loginVerifySection = document.getElementById('loginVerifySection');
+  const loginVerifyEmailDisp = document.getElementById('loginVerifyEmailDisplay');
+  const loginVerifyOtpInput = document.getElementById('loginVerifyOtpInput');
+  const loginVerifySubmitBtn = document.getElementById('loginVerifySubmitBtn');
+  const loginResendBtn = document.getElementById('loginResendVerifyBtn');
+  const loginDevNotice = document.getElementById('loginDevOtpNotice');
+  let pendingVerifyEmail = '';
+
+  function showLoginVerifyPrompt(emailVal) {
+    pendingVerifyEmail = emailVal;
+    if (loginVerifyEmailDisp) loginVerifyEmailDisp.textContent = emailVal;
+    if (loginVerifySection) loginVerifySection.style.display = 'block';
+    loginVerifyOtpInput?.focus();
+  }
+
+  loginResendBtn?.addEventListener('click', async () => {
+    const target = pendingVerifyEmail || emailInp.value.trim();
+    if (!target) return;
+    loginResendBtn.disabled = true;
+    try {
+      const { status, data } = await postJSON('/api/resend-verification', { email: target });
+      if (status === 200 && data.ok) {
+        ToastManager.show('info', 'Code Sent', data.message ?? 'Fresh verification code generated.');
+        if (loginDevNotice && data.dev_otp) {
+          loginDevNotice.style.display = 'block';
+          loginDevNotice.innerHTML =
+            `<strong>Email SMTP not configured yet:</strong> Code: <strong style="letter-spacing:2px;">${data.dev_otp}</strong>`;
+        }
+      } else {
+        ToastManager.show('error', 'Resend Failed', data.error ?? 'Could not resend code.');
+      }
+    } catch (_) {
+      ToastManager.show('error', 'Network Error', 'Could not reach the server.');
+    } finally {
+      setTimeout(() => { loginResendBtn.disabled = false; }, 5000);
+    }
+  });
+
+  loginVerifySubmitBtn?.addEventListener('click', async () => {
+    const target = pendingVerifyEmail || emailInp.value.trim();
+    const otp = (loginVerifyOtpInput?.value || '').trim();
+    if (!/^\d{6}$/.test(otp)) {
+      ToastManager.show('error', 'Invalid Code', 'Please enter the 6-digit verification code.');
+      return;
+    }
+    setLoading(loginVerifySubmitBtn, true);
+    try {
+      const { status, data } = await postJSON('/api/verify-email', { email: target, otp });
+      if (status === 200 && data.ok) {
+        ToastManager.show('success', 'Email Verified!', 'Signing you in…');
+        if (loginVerifySection) loginVerifySection.style.display = 'none';
+        form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      } else {
+        ToastManager.show('error', 'Verification Failed', data.error ?? 'Invalid code.');
+      }
+    } catch (_) {
+      ToastManager.show('error', 'Network Error', 'Could not verify code.');
+    } finally {
+      setLoading(loginVerifySubmitBtn, false);
     }
   });
 }

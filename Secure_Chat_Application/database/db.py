@@ -7,6 +7,9 @@ thread-safe connection pooling, parameterized queries, and graceful SQLite fallb
 import os
 import re
 import json
+import hmac
+import hashlib
+import secrets
 import logging
 import sqlite3
 from typing import Any, Optional, Union, List, Dict
@@ -382,17 +385,35 @@ def init_db() -> None:
 
     raw_conn.executescript("""
         CREATE TABLE IF NOT EXISTS users (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            username      TEXT    NOT NULL UNIQUE COLLATE NOCASE,
-            email         TEXT    NOT NULL UNIQUE COLLATE NOCASE,
-            password_hash TEXT    NOT NULL,
-            public_key    TEXT,
-            created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
-            last_login    TEXT
+            id                INTEGER PRIMARY KEY AUTOINCREMENT,
+            username          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+            email             TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash     TEXT    NOT NULL,
+            public_key        TEXT,
+            email_verified    INTEGER NOT NULL DEFAULT 1,
+            email_verified_at TEXT    DEFAULT NULL,
+            created_at        TEXT    NOT NULL DEFAULT (datetime('now')),
+            last_login        TEXT
         );
 
         CREATE INDEX IF NOT EXISTS idx_users_email    ON users(email);
         CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+
+        CREATE TABLE IF NOT EXISTS email_verifications (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id    INTEGER NOT NULL,
+            email      TEXT    NOT NULL,
+            otp_hash   TEXT    NOT NULL,
+            token_hash TEXT    NOT NULL UNIQUE,
+            expires_at TEXT    NOT NULL,
+            attempts   INTEGER NOT NULL DEFAULT 0,
+            used_at    TEXT    DEFAULT NULL,
+            created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_email_verif_user  ON email_verifications(user_id);
+        CREATE INDEX IF NOT EXISTS idx_email_verif_token ON email_verifications(token_hash);
 
         CREATE TABLE IF NOT EXISTS public_keys (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -598,10 +619,14 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_group_reactions_msg ON group_message_reactions(message_id);
     """)
 
-    # Schema migration: ensure public_key column exists in users
+    # Schema migration: ensure public_key & email_verified columns exist in users
     user_cols = [row[1] for row in raw_conn.execute("PRAGMA table_info(users)").fetchall()]
     if "public_key" not in user_cols:
         raw_conn.execute("ALTER TABLE users ADD COLUMN public_key TEXT;")
+    if "email_verified" not in user_cols:
+        raw_conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1;")
+    if "email_verified_at" not in user_cols:
+        raw_conn.execute("ALTER TABLE users ADD COLUMN email_verified_at TEXT DEFAULT NULL;")
 
     # Schema migration: ensure disappearing and vanish columns exist in messages
     msg_cols = [row[1] for row in raw_conn.execute("PRAGMA table_info(messages)").fetchall()]
@@ -1861,6 +1886,149 @@ def purge_expired_messages() -> Dict[str, Any]:
         "expired_direct": expired_direct,
         "expired_groups": expired_groups,
     }
+
+
+# ── Email Verification Helper Operations ─────────────────────────────
+
+def _hash_otp(user_id: int, otp: str) -> str:
+    return hashlib.sha256(f"{user_id}:{otp.strip()}".encode("utf-8")).hexdigest()
+
+
+def _hash_verif_token(token: str) -> str:
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def create_email_verification(user_id: int, email: str, ttl_seconds: int = 900) -> Dict[str, str]:
+    """
+    Generate a 6-digit OTP and signed URL-safe token for email verification.
+    Invalidates prior unused verification records for this user.
+    """
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    expires_iso = (now + timedelta(seconds=max(60, int(ttl_seconds)))).isoformat()
+
+    otp = f"{secrets.randbelow(1000000):06d}"
+    raw_token = secrets.token_urlsafe(32)
+    otp_hash = _hash_otp(user_id, otp)
+    token_hash = _hash_verif_token(raw_token)
+
+    db.execute(
+        "UPDATE email_verifications SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+        (now_iso, user_id),
+    )
+    db.execute(
+        """
+        INSERT INTO email_verifications (user_id, email, otp_hash, token_hash, expires_at, attempts, created_at)
+        VALUES (?, ?, ?, ?, ?, 0, ?)
+        """,
+        (user_id, email.strip().lower(), otp_hash, token_hash, expires_iso, now_iso),
+    )
+    db.commit()
+    return {"otp": otp, "token": raw_token, "expires_at": expires_iso}
+
+
+def verify_email_otp(identifier: str, otp: str) -> Dict[str, Any]:
+    """Verify a user's email address using their 6-digit OTP."""
+    clean_id = (identifier or "").strip()
+    clean_otp = (otp or "").strip()
+    if not clean_id or not re.match(r"^\d{6}$", clean_otp):
+        return {"ok": False, "error": "Please enter a valid 6-digit verification code."}
+
+    db = get_db()
+    if "@" in clean_id:
+        user = db.execute("SELECT * FROM users WHERE LOWER(email) = LOWER(?)", (clean_id,)).fetchone()
+    else:
+        user = db.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", (clean_id,)).fetchone()
+
+    if not user:
+        return {"ok": False, "error": "Account not found."}
+
+    if user.get("email_verified"):
+        return {"ok": True, "already_verified": True, "email": user["email"], "username": user["username"]}
+
+    row = db.execute(
+        """
+        SELECT * FROM email_verifications
+        WHERE user_id = ? AND used_at IS NULL
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (user["id"],),
+    ).fetchone()
+
+    if not row:
+        return {"ok": False, "error": "No active verification code found. Please request a new code."}
+
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    try:
+        exp_dt = datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        if now > exp_dt:
+            return {"ok": False, "error": "Verification code has expired. Please request a new code."}
+    except Exception:
+        pass
+
+    attempts = int(row.get("attempts") or 0)
+    if attempts >= 5:
+        return {"ok": False, "error": "Too many incorrect attempts. Please request a new verification code."}
+
+    expected_hash = _hash_otp(user["id"], clean_otp)
+    if not hmac.compare_digest(str(row["otp_hash"]), expected_hash):
+        db.execute("UPDATE email_verifications SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
+        db.commit()
+        remaining = max(0, 4 - attempts)
+        return {"ok": False, "error": f"Invalid verification code. {remaining} attempt(s) remaining."}
+
+    db.execute("UPDATE email_verifications SET used_at = ? WHERE id = ?", (now_iso, row["id"]))
+    db.execute("UPDATE users SET email_verified = 1, email_verified_at = ? WHERE id = ?", (now_iso, user["id"]))
+    db.commit()
+    return {"ok": True, "email": user["email"], "username": user["username"]}
+
+
+def verify_email_token(raw_token: str) -> Dict[str, Any]:
+    """Verify a user's email address via signed verification link token."""
+    clean_tok = (raw_token or "").strip()
+    if not clean_tok:
+        return {"ok": False, "error": "Missing verification token."}
+
+    db = get_db()
+    token_hash = _hash_verif_token(clean_tok)
+    row = db.execute(
+        """
+        SELECT ev.*, u.username, u.email as user_email, u.email_verified
+        FROM email_verifications ev
+        JOIN users u ON ev.user_id = u.id
+        WHERE ev.token_hash = ?
+        """,
+        (token_hash,),
+    ).fetchone()
+
+    if not row:
+        return {"ok": False, "error": "Invalid verification link."}
+    if row.get("email_verified"):
+        return {"ok": True, "already_verified": True, "email": row["user_email"], "username": row["username"]}
+    if row.get("used_at"):
+        return {"ok": False, "error": "This verification link has already been used."}
+
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    try:
+        exp_dt = datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        if now > exp_dt:
+            return {"ok": False, "error": "Verification link has expired. Please request a new code."}
+    except Exception:
+        pass
+
+    db.execute("UPDATE email_verifications SET used_at = ? WHERE id = ?", (now_iso, row["id"]))
+    db.execute("UPDATE users SET email_verified = 1, email_verified_at = ? WHERE id = ?", (now_iso, row["user_id"]))
+    db.commit()
+    return {"ok": True, "email": row["user_email"], "username": row["username"]}
+
 
 
 

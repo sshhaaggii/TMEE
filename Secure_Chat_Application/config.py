@@ -63,6 +63,26 @@ class Config:
     USERNAME_MAX: int = 20
     PASSWORD_MIN: int = 8
 
+    # ── Email Verification / SMTP Configuration ────────────────
+    SMTP_HOST: str       = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+    SMTP_PORT: int       = int(os.environ.get("SMTP_PORT", "587") or "587")
+    SMTP_USER: str       = (os.environ.get("SMTP_USER") or os.environ.get("MAIL_USERNAME") or "").strip()
+    SMTP_PASSWORD: str   = (os.environ.get("SMTP_PASSWORD") or os.environ.get("MAIL_PASSWORD") or "").strip()
+    SMTP_FROM_EMAIL: str = (os.environ.get("SMTP_FROM_EMAIL") or os.environ.get("SMTP_USER") or "").strip()
+    SMTP_FROM_NAME: str  = os.environ.get("SMTP_FROM_NAME", "TMEEE SecureChat").strip()
+    SMTP_USE_SSL: bool   = os.environ.get("SMTP_USE_SSL", "False").lower() in ("true", "1", "yes")
+    RESEND_API_KEY: str  = os.environ.get("RESEND_API_KEY", "").strip()
+    EMAIL_VERIFICATION_TTL_SECONDS: int = int(os.environ.get("EMAIL_VERIFICATION_TTL_SECONDS", "900") or "900")
+    REQUIRE_EMAIL_VERIFICATION: bool = os.environ.get("REQUIRE_EMAIL_VERIFICATION", "False").lower() in ("true", "1", "yes")
+
+    def is_email_configured(self) -> bool:
+        """Return True if Resend API or SMTP credentials are configured."""
+        if self.RESEND_API_KEY:
+            return True
+        if self.SMTP_HOST and self.SMTP_USER and self.SMTP_PASSWORD:
+            return True
+        return False
+
     @classmethod
     def is_supabase_configured(cls) -> bool:
         """Return True if any valid Supabase connection information is provided."""

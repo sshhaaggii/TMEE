@@ -5,17 +5,45 @@
 
 -- ── 1. USERS TABLE ───────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS users (
-    id            SERIAL PRIMARY KEY,
-    username      VARCHAR(50)  NOT NULL UNIQUE,
-    email         VARCHAR(255) NOT NULL UNIQUE,
-    password_hash TEXT         NOT NULL,
-    public_key    TEXT,
-    created_at    TEXT         NOT NULL DEFAULT (NOW()::TEXT),
-    last_login    TEXT
+    id                SERIAL PRIMARY KEY,
+    username          VARCHAR(50)  NOT NULL UNIQUE,
+    email             VARCHAR(255) NOT NULL UNIQUE,
+    password_hash     TEXT         NOT NULL,
+    public_key        TEXT,
+    email_verified    INTEGER      NOT NULL DEFAULT 1,
+    email_verified_at TEXT         DEFAULT NULL,
+    created_at        TEXT         NOT NULL DEFAULT (NOW()::TEXT),
+    last_login        TEXT
 );
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='email_verified') THEN
+        ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='email_verified_at') THEN
+        ALTER TABLE users ADD COLUMN email_verified_at TEXT DEFAULT NULL;
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(LOWER(username));
 CREATE INDEX IF NOT EXISTS idx_users_email    ON users(LOWER(email));
+
+-- ── 1.1 EMAIL VERIFICATIONS TABLE ────────────────────────────────────
+CREATE TABLE IF NOT EXISTS email_verifications (
+    id         SERIAL PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email      VARCHAR(255) NOT NULL,
+    otp_hash   TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    used_at    TEXT DEFAULT NULL,
+    created_at TEXT NOT NULL DEFAULT (NOW()::TEXT)
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_verif_user ON email_verifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_email_verif_token ON email_verifications(token_hash);
 
 -- ── 2. PUBLIC KEYS TABLE ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public_keys (

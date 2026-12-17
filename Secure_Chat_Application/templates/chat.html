@@ -1166,7 +1166,10 @@
           <div class="identity-details">
             <h3 class="identity-name">{{ current_user['username'] }}</h3>
             <p class="identity-email">{{ current_user['email'] }}</p>
-            <span class="identity-status-pill">● Protected & Active</span>
+            <span class="identity-status-pill">
+              ● Protected &amp; Active
+              {% if current_user.get('email_verified', 1) %} · ✓ Email Verified{% endif %}
+            </span>
           </div>
         </div>
 

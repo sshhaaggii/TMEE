@@ -133,7 +133,14 @@ from database.db import (
     set_group_disappearing_timer,
     mark_message_viewed,
     purge_expired_messages,
+    create_email_verification,
+    verify_email_otp,
+    verify_email_token,
 )
+from utils.email_service import send_verification_email
+
+# Resend cooldown tracker: lower_email -> timestamp
+_verif_resend_ts: dict[str, float] = {}
 
 
 @app.teardown_appcontext
@@ -278,20 +285,144 @@ def register_post():
     # ── Hash password & insert ───────────────────────────────────
     pw_hash = hash_password(password)
     now     = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    needs_verification = bool(
+        config.is_email_configured()
+        or config.REQUIRE_EMAIL_VERIFICATION
+        or data.get("verify_flow")
+    )
+    email_verified_val = 0 if needs_verification else 1
 
     cursor = db.execute(
         """
-        INSERT INTO users (username, email, password_hash, created_at)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO users (username, email, password_hash, email_verified, created_at)
+        VALUES (?, ?, ?, ?, ?)
         """,
-        (username, email, pw_hash, now),
+        (username, email, pw_hash, email_verified_val, now),
     )
     db.commit()
     new_user_id = cursor.lastrowid
     if new_user_id:
         update_user_profile_status(new_user_id, status="offline")
 
+    if needs_verification and new_user_id:
+        verif = create_email_verification(
+            new_user_id,
+            email,
+            ttl_seconds=config.EMAIL_VERIFICATION_TTL_SECONDS,
+        )
+        verify_url = url_for("verify_email_link", token=verif["token"], _external=True)
+        send_res = send_verification_email(
+            to_email=email,
+            username=username,
+            otp=verif["otp"],
+            verify_url=verify_url,
+        )
+        payload = {
+            "message": (
+                f"Verification code sent to {email}. Enter the 6-digit code to activate your account."
+                if send_res["sent"]
+                else f"Account created! Enter the verification code below to verify {email}."
+            ),
+            "requires_verification": True,
+            "email": email,
+            "email_sent": send_res["sent"],
+            "email_provider": send_res["provider"],
+        }
+        if not config.is_email_configured():
+            # Only expose fallback OTP when no real SMTP / Resend server is configured
+            payload["dev_otp"] = verif["otp"]
+            payload["smtp_configured"] = False
+        return _json_ok(payload, 201)
+
     return _json_ok({"message": "Account created successfully! Redirecting to login…"}, 201)
+
+
+# ── Email Verification Routes ─────────────────────────────────────────────────
+
+@app.route("/api/verify-email", methods=["POST"])
+def api_verify_email():
+    """Verify a newly created account using the 6-digit OTP sent to the user's email."""
+    data = request.get_json(silent=True) if request.is_json else request.form
+    if not isinstance(data, dict):
+        return _json_error("Invalid payload format", 400)
+
+    identifier = str(data.get("email") or data.get("username") or "").strip()
+    otp = str(data.get("otp") or data.get("code") or "").strip()
+    result = verify_email_otp(identifier, otp)
+    if not result.get("ok"):
+        return _json_error(result.get("error", "Verification failed."), 400)
+
+    return _json_ok({
+        "message": "Email verified successfully! You can now sign in.",
+        "email": result.get("email"),
+        "redirect": url_for("login", verified=1),
+    })
+
+
+@app.route("/api/resend-verification", methods=["POST"])
+def api_resend_verification():
+    """Resend a fresh 6-digit OTP and verification link to an unverified user's email."""
+    data = request.get_json(silent=True) if request.is_json else request.form
+    if not isinstance(data, dict):
+        return _json_error("Invalid payload format", 400)
+
+    raw_id = str(data.get("email") or data.get("username") or "").strip()
+    if not raw_id:
+        return _json_error("Email or username is required.", 400)
+
+    user = get_user_by_email(sanitise_email(raw_id)) if "@" in raw_id else get_user_by_username(sanitise_username(raw_id))
+    if not user:
+        return _json_error("No account found for that email or username.", 404)
+
+    if int(user.get("email_verified") or 0) == 1:
+        return _json_ok({"message": "This email is already verified. You can sign in.", "already_verified": True})
+
+    key = user["email"].lower()
+    now_ts = time.time()
+    last_ts = _verif_resend_ts.get(key, 0.0)
+    if now_ts - last_ts < 20.0:
+        wait_s = int(20 - (now_ts - last_ts)) + 1
+        return _json_error(f"Please wait {wait_s} seconds before requesting another code.", 429)
+    _verif_resend_ts[key] = now_ts
+
+    verif = create_email_verification(
+        user["id"],
+        user["email"],
+        ttl_seconds=config.EMAIL_VERIFICATION_TTL_SECONDS,
+    )
+    verify_url = url_for("verify_email_link", token=verif["token"], _external=True)
+    send_res = send_verification_email(
+        to_email=user["email"],
+        username=user["username"],
+        otp=verif["otp"],
+        verify_url=verify_url,
+    )
+    payload = {
+        "message": (
+            f"A fresh verification code was sent to {user['email']}."
+            if send_res["sent"]
+            else f"Generated a fresh verification code for {user['email']}."
+        ),
+        "email": user["email"],
+        "email_sent": send_res["sent"],
+        "email_provider": send_res["provider"],
+    }
+    if not config.is_email_configured():
+        payload["dev_otp"] = verif["otp"]
+        payload["smtp_configured"] = False
+    return _json_ok(payload)
+
+
+@app.route("/verify-email", methods=["GET"])
+def verify_email_link():
+    """Handle clickable verification link from the user's email inbox."""
+    token = request.args.get("token", "").strip()
+    result = verify_email_token(token)
+    if result.get("ok"):
+        flash("Email verified successfully! You can now sign in.", "success")
+        return redirect(url_for("login", verified=1))
+    flash(result.get("error", "Verification link is invalid or expired."), "error")
+    return redirect(url_for("login", verify_error=1))
 
 
 # ── Login ─────────────────────────────────────────────────────────────────────
@@ -364,8 +495,17 @@ def login_post():
             _login_failures[client_ip] = (1, now_ts)
         return _json_error("Invalid email or password.")
 
-    # Successful login: reset failed attempts
+    # Successful password verification: reset failed attempts
     _login_failures.pop(client_ip, None)
+
+    # ── Enforce email verification for unverified accounts ───────
+    if not int(user.get("email_verified", 1) or 0):
+        return jsonify({
+            "ok": False,
+            "error": "Please verify your email address before signing in.",
+            "requires_verification": True,
+            "email": user["email"],
+        }), 403
 
     # ── Create session ───────────────────────────────────────────
     session.clear()                          # invalidate any prior session
@@ -562,7 +702,7 @@ def get_my_profile():
     """Return the profile and public key status of the authenticated user."""
     db = get_db()
     user = db.execute(
-        "SELECT id, username, email, public_key, created_at, last_login FROM users WHERE id = ?",
+        "SELECT id, username, email, public_key, email_verified, created_at, last_login FROM users WHERE id = ?",
         (session["user_id"],),
     ).fetchone()
 
@@ -578,6 +718,7 @@ def get_my_profile():
         "id": user["id"],
         "username": user["username"],
         "email": user["email"],
+        "email_verified": bool(user.get("email_verified", 1)),
         "public_key": user["public_key"],
         "bio": profile.get("bio", "") if profile else "",
         "profile_picture_url": profile.get("profile_picture_url", "") if profile else "",

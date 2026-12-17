@@ -7,7 +7,7 @@
   <meta name="description"
     content="Create your SecureChat account — private and secure end-to-end encrypted messaging." />
   <title>Register — SecureChat</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='2.2') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='2.3') }}" />
   <script>
     (function () {
       try {
@@ -163,6 +163,44 @@
 
       </form>
 
+      <!-- Email Verification Step (Shown after Registration) -->
+      <div id="verifyEmailSection" class="verify-email-section" style="display:none;">
+        <div class="verify-email-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+            <rect x="2" y="4" width="20" height="16" rx="2" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+          </svg>
+        </div>
+        <h2 class="auth-title" style="font-size:21px; text-align:center;">Verify Your Email</h2>
+        <p class="auth-subtitle" style="text-align:center; margin-bottom:14px;">
+          Enter the 6-digit verification code sent to <strong id="verifyEmailDisplay" style="color:var(--accent-primary);"></strong>
+        </p>
+
+        <div id="devOtpNotice" class="verify-dev-notice" style="display:none;"></div>
+
+        <form id="verifyOtpForm" novalidate>
+          <input type="hidden" id="verifyEmailHidden" value="" />
+          <div class="form-group">
+            <label class="form-label" for="verifyOtpInput">6-Digit Verification Code</label>
+            <input type="text" id="verifyOtpInput" class="form-control verify-otp-input" inputmode="numeric"
+              autocomplete="one-time-code" maxlength="6" placeholder="000000" required />
+            <span class="field-error" id="verifyOtpError">Please enter the 6-digit code.</span>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="verifyEmailBtn">
+            <span class="btn-text">Verify Email</span>
+            <div class="spinner"></div>
+          </button>
+        </form>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:13px;">
+          <button type="button" class="forgot-link" id="resendVerifyBtn" style="background:none;border:none;cursor:pointer;padding:0;">
+            Resend code
+          </button>
+          <a href="{{ url_for('login') }}" class="forgot-link">Back to Sign In</a>
+        </div>
+      </div>
+
       <!-- E2EE Badge -->
       <div style="text-align:center;">
         <div class="e2ee-badge">
@@ -183,7 +221,7 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth.js', v='2.0') }}"></script>
 </body>
 
 </html>
